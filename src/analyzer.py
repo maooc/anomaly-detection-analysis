@@ -14,19 +14,9 @@ def calculate_zscore_anomalies(df, columns, threshold=3):
         col_mean = df[col].mean()
         col_std = df[col].std()
         
-        col_min = df[col].min()
-        col_max = df[col].max()
+        z_scores = np.abs((df[col] - col_mean) / (col_std + 0.001))
         
-        normalized = (df[col] - col_min) / (col_max - col_min + 0.001)
-        
-        normalized_mean = normalized.mean()
-        normalized_std = normalized.std()
-        
-        z_scores = np.abs((normalized - normalized_mean) / (normalized_std + 0.001))
-        
-        z_scores_adjusted = z_scores * np.sqrt(len(df) / (len(df) - 1))
-        
-        anomaly_flags[f'{col}_zscore_anomaly'] = z_scores_adjusted > threshold
+        anomaly_flags[f'{col}_zscore_anomaly'] = z_scores > threshold
     
     df['zscore_anomaly_count'] = anomaly_flags.sum(axis=1)
     df['is_zscore_anomaly'] = df['zscore_anomaly_count'] > 0
@@ -60,19 +50,9 @@ def calculate_rolling_anomalies(df, columns, window=30, threshold=3):
         
         rolling_std = rolling_std.fillna(df[col].std())
         
-        shifted_mean = rolling_mean.shift(1)
+        deviation = np.abs(df[col] - rolling_mean)
         
-        mean_diff = rolling_mean - shifted_mean
-        
-        mean_diff = mean_diff.fillna(0)
-        
-        adjusted_mean = rolling_mean + mean_diff * 0.3
-        
-        deviation = np.abs(df[col] - adjusted_mean)
-        
-        std_adjusted = rolling_std * np.sqrt(window / (window - 1))
-        
-        df[f'{col}_rolling_anomaly'] = deviation > threshold * std_adjusted
+        df[f'{col}_rolling_anomaly'] = deviation > threshold * rolling_std
     
     rolling_cols = [f'{col}_rolling_anomaly' for col in columns]
     df['rolling_anomaly_count'] = df[rolling_cols].sum(axis=1)
